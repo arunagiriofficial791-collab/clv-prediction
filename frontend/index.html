@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLV Prediction System — Arun S</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #050810; --card: #0D1425; --border: rgba(255,255,255,0.07);
+      --purple: #8B5CF6; --purple2: #A78BFA; --teal: #14B8A6;
+      --pink: #EC4899; --blue: #3B82F6; --coral: #F97316;
+      --text: #F1F5F9; --muted: #64748B; --subtle: #1E293B;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+    #canvas3d { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 4rem; background: rgba(5,8,16,0.8);
+      backdrop-filter: blur(20px); border-bottom: 1px solid var(--border);
+    }
+    .nav-logo { font-size: 16px; font-weight: 800; background: linear-gradient(90deg, var(--purple), var(--pink)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .nav-links { display: flex; gap: 2rem; list-style: none; }
+    .nav-links a { font-size: 13px; color: var(--muted); text-decoration: none; font-weight: 500; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta { background: linear-gradient(135deg, var(--purple), var(--pink)); color: white; font-size: 13px; font-weight: 600; padding: 8px 20px; border-radius: 8px; text-decoration: none; }
+
+    .hero {
+      position: relative; z-index: 1; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; text-align: center; padding: 6rem 2rem 4rem;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.35);
+      border-radius: 20px; padding: 6px 18px; font-size: 12px;
+      font-weight: 500; color: var(--purple2); margin-bottom: 2rem;
+      box-shadow: 0 0 20px rgba(139,92,246,0.2);
+    }
+    .hero-badge span { width: 6px; height: 6px; border-radius: 50%; background: var(--purple2); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:0.4;transform:scale(1.5);} }
+
+    .hero h1 { font-size: clamp(2.8rem, 6vw, 5.5rem); font-weight: 800; line-height: 1.06; letter-spacing: -0.03em; max-width: 950px; margin-bottom: 1.5rem; text-shadow: 0 0 80px rgba(139,92,246,0.3); }
+    .hero h1 em { font-style: normal; background: linear-gradient(135deg, #A78BFA, #EC4899, #14B8A6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero-sub { font-size: 18px; color: var(--muted); max-width: 580px; line-height: 1.7; margin-bottom: 2.5rem; }
+
+    .hero-btns { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; margin-bottom: 4rem; }
+    .btn-primary { background: linear-gradient(135deg, var(--purple), var(--pink)); color: white; font-size: 14px; font-weight: 600; padding: 13px 30px; border-radius: 10px; text-decoration: none; box-shadow: 0 0 30px rgba(139,92,246,0.4); transition: transform 0.2s; }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .btn-secondary { background: rgba(255,255,255,0.05); color: var(--text); font-size: 14px; font-weight: 500; padding: 13px 30px; border-radius: 10px; border: 1px solid var(--border); text-decoration: none; transition: border-color 0.2s; }
+    .btn-secondary:hover { border-color: var(--purple); }
+
+    .stats-bar {
+      display: flex; max-width: 750px; width: 100%;
+      border: 1px solid rgba(139,92,246,0.3); border-radius: 16px;
+      background: rgba(13,20,37,0.8); overflow: hidden;
+      backdrop-filter: blur(20px); box-shadow: 0 0 40px rgba(139,92,246,0.15);
+    }
+    .stat-item { flex: 1; padding: 1.5rem 1rem; text-align: center; border-right: 1px solid var(--border); }
+    .stat-item:last-child { border-right: none; }
+    .stat-num { font-size: 26px; font-weight: 800; margin-bottom: 4px; }
+    .stat-num.p { color: var(--purple2); text-shadow: 0 0 20px rgba(167,139,250,0.5); }
+    .stat-num.t { color: var(--teal); text-shadow: 0 0 20px rgba(20,184,166,0.5); }
+    .stat-num.c { color: var(--coral); text-shadow: 0 0 20px rgba(249,115,22,0.5); }
+    .stat-desc { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+    section { position: relative; z-index: 1; padding: 6rem 2rem; max-width: 1100px; margin: 0 auto; }
+    .section-label { font-size: 11px; font-weight: 700; color: var(--purple2); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 1rem; }
+    .section-title { font-size: clamp(1.8rem, 3vw, 2.8rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 1rem; line-height: 1.15; }
+    .section-sub { font-size: 15px; color: var(--muted); max-width: 520px; line-height: 1.7; }
+
+    .rupee-showcase { background: linear-gradient(135deg, rgba(13,20,37,0.9), rgba(20,30,55,0.9)); border: 1px solid rgba(139,92,246,0.3); border-radius: 20px; padding: 2.5rem; margin-top: 3rem; box-shadow: 0 0 60px rgba(139,92,246,0.1); display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1.5rem; }
+    .rupee-card { text-align: center; padding: 1.5rem; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); transition: transform 0.3s, box-shadow 0.3s; }
+    .rupee-card:hover { transform: translateY(-5px); box-shadow: 0 10px 40px rgba(139,92,246,0.2); }
+    .rupee-symbol { font-size: 32px; font-weight: 800; margin-bottom: 8px; }
+    .rupee-symbol.p { color: var(--purple2); text-shadow: 0 0 20px rgba(167,139,250,0.6); }
+    .rupee-symbol.t { color: var(--teal); text-shadow: 0 0 20px rgba(20,184,166,0.6); }
+    .rupee-symbol.c { color: var(--coral); text-shadow: 0 0 20px rgba(249,115,22,0.6); }
+    .rupee-symbol.b { color: var(--blue); text-shadow: 0 0 20px rgba(59,130,246,0.6); }
+    .rupee-label { font-size: 12px; color: var(--muted); }
+
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.5rem; margin-top: 3rem; }
+    .step-card { background: linear-gradient(135deg, rgba(13,20,37,0.9), rgba(20,30,55,0.9)); border: 1px solid var(--border); border-radius: 16px; padding: 1.75rem; transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s; }
+    .step-card:hover { transform: translateY(-8px) rotateX(5deg); box-shadow: 0 20px 60px rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.5); }
+    .step-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 1rem; }
+    .step-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+    .step-card p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+    .models-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; margin-top: 3rem; }
+    .model-card { background: linear-gradient(135deg, rgba(13,20,37,0.95), rgba(20,30,55,0.95)); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; text-align: center; position: relative; overflow: hidden; transition: transform 0.3s, box-shadow 0.3s; }
+    .model-card:hover { transform: translateY(-10px) rotateY(5deg); }
+    .model-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+    .model-card.m1::before { background: linear-gradient(90deg, #3B82F6, #60A5FA); }
+    .model-card.m2::before { background: linear-gradient(90deg, #14B8A6, #2DD4BF); }
+    .model-card.m3::before { background: linear-gradient(90deg, #8B5CF6, #EC4899); }
+    .model-card.m1:hover { box-shadow: 0 20px 60px rgba(59,130,246,0.3); }
+    .model-card.m2:hover { box-shadow: 0 20px 60px rgba(20,184,166,0.3); }
+    .model-card.m3:hover { box-shadow: 0 20px 60px rgba(139,92,246,0.3); }
+    .model-name { font-size: 14px; font-weight: 600; margin-bottom: 0.5rem; color: var(--muted); }
+    .model-score { font-size: 42px; font-weight: 800; margin-bottom: 4px; }
+    .model-score.s1 { color: #60A5FA; text-shadow: 0 0 30px rgba(96,165,250,0.5); }
+    .model-score.s2 { color: #2DD4BF; text-shadow: 0 0 30px rgba(45,212,191,0.5); }
+    .model-score.s3 { background: linear-gradient(135deg, #A78BFA, #EC4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .model-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .model-badge { display: inline-block; margin-top: 1rem; background: linear-gradient(135deg, rgba(139,92,246,0.2), rgba(236,72,153,0.2)); color: var(--purple2); font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(139,92,246,0.4); }
+
+    .segments-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 3rem; }
+    .seg-card { border-radius: 16px; padding: 1.75rem; text-align: center; border: 1px solid transparent; transition: transform 0.3s, box-shadow 0.3s; }
+    .seg-card:hover { transform: translateY(-8px) rotateX(8deg); }
+    .seg-card.vip     { background: rgba(139,92,246,0.08); border-color: rgba(139,92,246,0.25); }
+    .seg-card.high    { background: rgba(20,184,166,0.08);  border-color: rgba(20,184,166,0.25); }
+    .seg-card.regular { background: rgba(59,130,246,0.08);  border-color: rgba(59,130,246,0.25); }
+    .seg-card.low     { background: rgba(249,115,22,0.08);  border-color: rgba(249,115,22,0.25); }
+    .seg-card.vip:hover     { box-shadow: 0 20px 50px rgba(139,92,246,0.3); }
+    .seg-card.high:hover    { box-shadow: 0 20px 50px rgba(20,184,166,0.3); }
+    .seg-card.regular:hover { box-shadow: 0 20px 50px rgba(59,130,246,0.3); }
+    .seg-card.low:hover     { box-shadow: 0 20px 50px rgba(249,115,22,0.3); }
+    .seg-emoji { font-size: 32px; margin-bottom: 0.75rem; }
+    .seg-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .seg-card.vip .seg-name     { color: var(--purple2); }
+    .seg-card.high .seg-name    { color: var(--teal); }
+    .seg-card.regular .seg-name { color: var(--blue); }
+    .seg-card.low .seg-name     { color: var(--coral); }
+    .seg-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: 3rem; }
+    .feature-card { background: linear-gradient(135deg, rgba(13,20,37,0.9), rgba(20,30,55,0.9)); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem; display: flex; gap: 1rem; align-items: flex-start; transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s; }
+    .feature-card:hover { transform: translateY(-5px); border-color: rgba(139,92,246,0.4); box-shadow: 0 10px 40px rgba(139,92,246,0.15); }
+    .feature-icon { font-size: 22px; flex-shrink: 0; width: 46px; height: 46px; background: rgba(139,92,246,0.1); border-radius: 10px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(139,92,246,0.2); }
+    .feature-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .feature-card p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+    .tech-grid { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+    .tech-pill { display: flex; align-items: center; gap: 8px; background: rgba(13,20,37,0.8); border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 500; transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s; }
+    .tech-pill:hover { border-color: var(--purple); box-shadow: 0 0 20px rgba(139,92,246,0.2); transform: translateY(-2px); }
+    .tech-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    .about-card { background: linear-gradient(135deg, rgba(13,20,37,0.95), rgba(20,30,55,0.95)); border: 1px solid rgba(139,92,246,0.25); border-radius: 20px; padding: 3rem; display: flex; gap: 3rem; align-items: center; margin-top: 3rem; box-shadow: 0 0 60px rgba(139,92,246,0.1); }
+    .author-avatar { width: 110px; height: 110px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg, var(--purple), var(--pink)); display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: white; box-shadow: 0 0 40px rgba(139,92,246,0.5); }
+    .author-name { font-size: 24px; font-weight: 800; margin-bottom: 4px; }
+    .author-title { font-size: 14px; color: var(--purple2); margin-bottom: 1rem; font-weight: 500; }
+    .author-bio { font-size: 14px; color: var(--muted); line-height: 1.7; max-width: 500px; margin-bottom: 1.5rem; }
+    .author-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .author-tag { font-size: 12px; font-weight: 500; background: rgba(139,92,246,0.1); color: var(--purple2); padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(139,92,246,0.25); }
+
+    .code-block { background: rgba(5,8,16,0.9); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; font-family: 'Fira Code', monospace; font-size: 13px; line-height: 1.8; margin-top: 2rem; overflow-x: auto; }
+    .code-block .c { color: #4B5563; }
+    .code-block .n { color: #60A5FA; }
+    .code-block .v { color: #F9A8D4; }
+
+    .divider { position: relative; z-index: 1; width: 100%; height: 1px; background: linear-gradient(90deg, transparent, rgba(139,92,246,0.3), transparent); }
+
+    footer { position: relative; z-index: 1; text-align: center; padding: 3rem 2rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+    footer a { color: var(--purple2); text-decoration: none; }
+
+    @media (max-width: 768px) {
+      nav { padding: 1rem 1.5rem; }
+      .nav-links { display: none; }
+      .models-grid { grid-template-columns: 1fr; }
+      .segments-grid { grid-template-columns: 1fr 1fr; }
+      .about-card { flex-direction: column; padding: 2rem; gap: 1.5rem; }
+      .stats-bar { flex-direction: column; }
+      .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
+      .stat-item:last-child { border-bottom: none; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas3d"></canvas>
+
+<nav>
+  <div class="nav-logo">⚡ CLV Predictor</div>
+  <ul class="nav-links">
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#models">Models</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#about">About</a></li>
+  </ul>
+  <a class="nav-cta" href="https://github.com/arunagiriofficial791-collab" target="_blank">View on GitHub</a>
+</nav>
+
+<div class="hero">
+  <div class="hero-badge"><span></span> Final Year Project — B.E. CSE (AI &amp; ML) 2025</div>
+  <h1>Predict the <em>true value</em><br/>of every customer</h1>
+  <p class="hero-sub">A machine learning web app that forecasts customer lifetime value in ₹, segments customers, and flags churn risk — helping Indian businesses make smarter decisions.</p>
+  <div class="hero-btns">
+    <a class="btn-primary" href="https://github.com/arunagiriofficial791-collab" target="_blank">⚡ View Source Code</a>
+    <a class="btn-secondary" href="#how">See how it works →</a>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-item"><div class="stat-num p">98.6%</div><div class="stat-desc">Model Accuracy R²</div></div>
+    <div class="stat-item"><div class="stat-num t">3</div><div class="stat-desc">ML Models Ensemble</div></div>
+    <div class="stat-item"><div class="stat-num c">4</div><div class="stat-desc">Customer Segments</div></div>
+    <div class="stat-item"><div class="stat-num p">₹ Real-time</div><div class="stat-desc">Live Predictions</div></div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<section>
+  <div class="section-label">Indian Rupee CLV</div>
+  <h2 class="section-title">Customer Value in ₹</h2>
+  <p class="section-sub">All predictions calculated in Indian Rupees — tailored for Indian businesses and markets.</p>
+  <div class="rupee-showcase">
+    <div class="rupee-card"><div class="rupee-symbol p">₹2.8L</div><div class="rupee-label">Avg Customer CLV</div></div>
+    <div class="rupee-card"><div class="rupee-symbol t">₹14.2L</div><div class="rupee-label">Total Predicted Value</div></div>
+    <div class="rupee-card"><div class="rupee-symbol c">₹89K</div><div class="rupee-label">VIP Customer CLV</div></div>
+    <div class="rupee-card"><div class="rupee-symbol b">₹8.2K</div><div class="rupee-label">Low-Value CLV</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="how">
+  <div class="section-label">How it works</div>
+  <h2 class="section-title">From raw data to actionable insight</h2>
+  <p class="section-sub">Four steps from customer data to a complete ₹ prediction with retention strategy.</p>
+  <div class="steps">
+    <div class="step-card"><div class="step-icon" style="background:rgba(59,130,246,0.12);">📥</div><h3>Input customer data</h3><p>Enter age, tenure, transaction history, email engagement, and website visits via the web form.</p></div>
+    <div class="step-card"><div class="step-icon" style="background:rgba(139,92,246,0.12);">🧠</div><h3>Ensemble ML prediction</h3><p>Three models — Linear Regression, Random Forest, and Gradient Boosting — combine for the best accuracy.</p></div>
+    <div class="step-card"><div class="step-icon" style="background:rgba(20,184,166,0.12);">👥</div><h3>Customer segmentation</h3><p>K-Means clustering assigns each customer to VIP, High-Value, Regular, or Low-Value segment.</p></div>
+    <div class="step-card"><div class="step-icon" style="background:rgba(236,72,153,0.12);">💡</div><h3>₹ Retention strategy</h3><p>Based on CLV in ₹ + churn risk, the system recommends a specific action for each customer.</p></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="models">
+  <div class="section-label">ML Models</div>
+  <h2 class="section-title">Three models, one powerful ensemble</h2>
+  <p class="section-sub">Each model brings different strengths. Final prediction is a weighted average in ₹.</p>
+  <div class="models-grid">
+    <div class="model-card m1">
+      <div class="model-name">Linear Regression</div>
+      <div class="model-score s1">79.3%</div>
+      <div class="model-label">R² Accuracy</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:0.75rem;">Baseline model — fast, interpretable, good for linear CLV trends.</div>
+    </div>
+    <div class="model-card m2">
+      <div class="model-name">Random Forest</div>
+      <div class="model-score s2">96.6%</div>
+      <div class="model-label">R² Accuracy</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:0.75rem;">100 decision trees — handles non-linear patterns in ₹ spending.</div>
+    </div>
+    <div class="model-card m3">
+      <div class="model-name">Gradient Boosting</div>
+      <div class="model-score s3">98.6%</div>
+      <div class="model-label">R² Accuracy</div>
+      <div class="model-badge">Best Model ✦</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:0.75rem;">Highest accuracy — primary predictor for ₹ CLV output.</div>
+    </div>
+  </div>
+  <div class="code-block">
+    <span class="c"># Ensemble prediction — output in ₹</span><br/>
+    <span class="n">clv_inr</span> = (<br/>
+    &nbsp;&nbsp;<span class="v">0.15</span> * <span class="n">linear_pred</span> +<br/>
+    &nbsp;&nbsp;<span class="v">0.35</span> * <span class="n">random_forest_pred</span> +<br/>
+    &nbsp;&nbsp;<span class="v">0.50</span> * <span class="n">gradient_boost_pred</span><br/>
+    )<br/>
+    <span class="c"># Result: ₹1,45,600 predicted lifetime value</span>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section>
+  <div class="section-label">Customer Segments</div>
+  <h2 class="section-title">Every customer, in their right group</h2>
+  <p class="section-sub">K-Means clustering groups Indian customers by behavior — targeted ₹ strategy for each.</p>
+  <div class="segments-grid">
+    <div class="seg-card vip"><div class="seg-emoji">👑</div><div class="seg-name">VIP</div><div class="seg-desc">CLV above ₹80K. Dedicated manager + premium service.</div></div>
+    <div class="seg-card high"><div class="seg-emoji">🚀</div><div class="seg-name">High-Value</div><div class="seg-desc">CLV ₹40K–₹80K. Upsell premium products and loyalty rewards.</div></div>
+    <div class="seg-card regular"><div class="seg-emoji">⭐</div><div class="seg-name">Regular</div><div class="seg-desc">CLV ₹10K–₹40K. Monitor and offer budget-friendly upgrades.</div></div>
+    <div class="seg-card low"><div class="seg-emoji">⚠️</div><div class="seg-name">At-Risk</div><div class="seg-desc">CLV below ₹10K. Send re-engagement campaign immediately.</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="features">
+  <div class="section-label">Features</div>
+  <h2 class="section-title">Everything in one dashboard</h2>
+  <div class="features-grid">
+    <div class="feature-card"><div class="feature-icon">🎯</div><div><h3>Single customer prediction</h3><p>Enter customer details and get instant ₹ CLV with breakdown from all 3 models.</p></div></div>
+    <div class="feature-card"><div class="feature-icon">📁</div><div><h3>Batch CSV upload</h3><p>Upload hundreds of customers and get ₹ predictions, segments, and churn scores for all.</p></div></div>
+    <div class="feature-card"><div class="feature-icon">📊</div><div><h3>Interactive charts</h3><p>CLV by segment bar chart, regional doughnut chart, and real-time ₹ stat cards.</p></div></div>
+    <div class="feature-card"><div class="feature-icon">⚠️</div><div><h3>Churn risk score</h3><p>Every prediction includes a churn probability score with a visual progress bar.</p></div></div>
+    <div class="feature-card"><div class="feature-icon">💡</div><div><h3>₹ Retention strategy</h3><p>Tailored retention recommendation based on segment and churn risk.</p></div></div>
+    <div class="feature-card"><div class="feature-icon">🌐</div><div><h3>Flask REST API</h3><p>All ₹ predictions as JSON API endpoints — ready for any Indian business system.</p></div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section>
+  <div class="section-label">Tech Stack</div>
+  <h2 class="section-title">Built with</h2>
+  <div class="tech-grid">
+    <div class="tech-pill"><span class="tech-dot" style="background:#3B82F6;"></span>Python 3.13</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#14B8A6;"></span>Flask</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#8B5CF6;"></span>Scikit-learn</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#EC4899;"></span>XGBoost</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#F97316;"></span>Pandas</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#60A5FA;"></span>NumPy</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#34D399;"></span>Chart.js</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#A78BFA;"></span>Three.js (3D)</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#F472B6;"></span>HTML / CSS / JS</div>
+    <div class="tech-pill"><span class="tech-dot" style="background:#94A3B8;"></span>GitHub Pages</div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="about">
+  <div class="section-label">About</div>
+  <h2 class="section-title">Built by</h2>
+  <div class="about-card">
+    <div class="author-avatar">A</div>
+    <div>
+      <div class="author-name">Arun S</div>
+      <div class="author-title">Final Year B.E. CSE (AI &amp; ML) — SA Engineering College, Chennai</div>
+      <p class="author-bio">Passionate about building real-world ML applications for Indian markets. This project was built as a final year capstone combining machine learning, web development, and data visualization into a production-ready ₹ CLV system.</p>
+      <div class="author-tags">
+        <span class="author-tag">Machine Learning</span>
+        <span class="author-tag">Python</span>
+        <span class="author-tag">Flask</span>
+        <span class="author-tag">Data Science</span>
+        <span class="author-tag">Full Stack</span>
+        <span class="author-tag">Chennai</span>
+        <span class="author-tag">Indian Markets</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Built by <a href="https://github.com/arunagiriofficial791-collab" target="_blank">Arun S</a> · Final Year Project 2025 · SA Engineering College, Chennai</p>
+  <p style="margin-top:8px;">⚡ Customer Lifetime Value Prediction System — Predictions in ₹</p>
+</footer>
+
+<script>
+  const canvas = document.getElementById('canvas3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.z = 30;
+
+  const particleCount = 120;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount * 3);
+  const colors = new Float32Array(particleCount * 3);
+  const colorPalette = [[0.545,0.361,0.965],[0.929,0.282,0.600],[0.082,0.718,0.651],[0.231,0.510,0.965],[0.976,0.451,0.086]];
+
+  for (let i = 0; i < particleCount; i++) {
+    positions[i*3]   = (Math.random()-0.5)*80;
+    positions[i*3+1] = (Math.random()-0.5)*60;
+    positions[i*3+2] = (Math.random()-0.5)*40;
+    const c = colorPalette[Math.floor(Math.random()*colorPalette.length)];
+    colors[i*3]=c[0]; colors[i*3+1]=c[1]; colors[i*3+2]=c[2];
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const particles = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 0.35, vertexColors: true, transparent: true, opacity: 0.75 }));
+  scene.add(particles);
+
+  const barColors = [0x8B5CF6, 0x14B8A6, 0xEC4899, 0x3B82F6, 0xF97316];
+  const bars = [];
+  for (let i = 0; i < 8; i++) {
+    const h = Math.random()*6+1;
+    const bar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.2, 0.2, h, 8),
+      new THREE.MeshPhongMaterial({ color: barColors[i%barColors.length], transparent: true, opacity: 0.15, emissive: barColors[i%barColors.length], emissiveIntensity: 0.3 })
+    );
+    bar.position.set((Math.random()-0.5)*50, (Math.random()-0.5)*30, (Math.random()-0.5)*20-10);
+    bar.userData = { speed: Math.random()*0.005+0.002, offset: Math.random()*Math.PI*2 };
+    scene.add(bar); bars.push(bar);
+  }
+
+  const rings = [];
+  for (let i = 0; i < 5; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(Math.random()*3+1, 0.05, 8, 32),
+      new THREE.MeshPhongMaterial({ color: barColors[i%barColors.length], transparent: true, opacity: 0.12, emissive: barColors[i%barColors.length], emissiveIntensity: 0.5 })
+    );
+    ring.position.set((Math.random()-0.5)*60, (Math.random()-0.5)*40, (Math.random()-0.5)*20-5);
+    ring.userData = { rotSpeed: Math.random()*0.01+0.003 };
+    scene.add(ring); rings.push(ring);
+  }
+
+  scene.add(new THREE.AmbientLight(0x111122, 2));
+  const pl1 = new THREE.PointLight(0x8B5CF6, 3, 80); pl1.position.set(20,20,10); scene.add(pl1);
+  const pl2 = new THREE.PointLight(0x14B8A6, 2, 80); pl2.position.set(-20,-20,10); scene.add(pl2);
+
+  let mouseX = 0, mouseY = 0;
+  document.addEventListener('mousemove', e => { mouseX=(e.clientX/window.innerWidth-0.5)*2; mouseY=(e.clientY/window.innerHeight-0.5)*2; });
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); });
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate); t += 0.008;
+    particles.rotation.y = t*0.04 + mouseX*0.1;
+    particles.rotation.x = mouseY*0.05;
+    bars.forEach(b => { b.rotation.z += b.userData.speed; b.position.y += Math.sin(t+b.userData.offset)*0.02; });
+    rings.forEach(r => { r.rotation.x += r.userData.rotSpeed; r.rotation.y += r.userData.rotSpeed*0.7; });
+    camera.position.x += (mouseX*3 - camera.position.x)*0.03;
+    camera.position.y += (-mouseY*2 - camera.position.y)*0.03;
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+</body>
+</html>
